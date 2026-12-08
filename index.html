@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Karunya Enterprises</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<style>
+:root{--n:#14213d;--f:#e8590c;--bg:#eef2f6;--t:#18202e;--m:#5b6677;--r:#c0392b;--w:#1f9d55}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t);padding-bottom:84px}
+header{background:var(--n);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;font-weight:700;position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center}
+header small{color:#b9c4dd;font-weight:400}
+main{padding:12px;max-width:640px;margin:auto}
+.c{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid #dde3ec}
+button,.b{font:inherit;border:0;border-radius:12px;padding:13px 14px;background:var(--n);color:#fff;font-weight:600;text-decoration:none;display:inline-block;text-align:center;cursor:pointer}
+.s{background:#e3e9f3;color:var(--n)}.d{background:var(--r)}.w{background:var(--w)}.o{background:var(--f)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:84px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #b9c4d6;border-radius:12px;margin:4px 0 12px;background:#fff;color:var(--t)}
+input[type=checkbox]{width:auto;margin:0 8px 0 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d3dbe7;padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:14px 2px;font-size:14px;color:var(--m);text-decoration:none}
+nav a.on{color:var(--f);font-weight:700;box-shadow:inset 0 3px var(--f)}
+.tag{font-size:13px;padding:2px 9px;border-radius:99px;background:#e3e9f3;color:var(--n)}.late{background:#fde5d8;color:#b3400a}
+h3{margin:6px 0 10px}h2{margin:2px 0}small,label{color:var(--m);font-size:14px}
+#m{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;z-index:9}
+#m>div{background:#fff;width:100%;max-height:92vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+img.ph{max-width:100%;border-radius:12px;margin-bottom:8px}
+:focus-visible{outline:3px solid var(--f);outline-offset:2px}
+</style></head>
+<body><div id="app"></div><div id="m"><div></div></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,writeBatch,increment,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const cfg={apiKey:"AIzaSyBEVi9EdrsYw_ynS7Oh8ckbOpgNXmATF9Y",authDomain:"karunya-apps.firebaseapp.com",projectId:"karunya-apps",storageBucket:"karunya-apps.firebasestorage.app",messagingSenderId:"590652271744",appId:"1:590652271744:web:7f491e74a470ec86a04a65"};
+const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+let me=null,cust=[],dels=[],users=[],st={full:0,empty:0},unsub=[],tab='home',q='',showIn=false,
+set={interval:25,shop:"Karunya Enterprises",msg:"Namaskaram {name}, it is time to book your gas cylinder. Please let us know if you would like to book. - Karunya Enterprises"};
+const $=s=>document.querySelector(s),T=()=>new Date().toLocaleDateString('en-CA'),
+D=(d,n)=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('en-CA')},
+G=(a,b)=>Math.round((new Date(a+'T00:00')-new Date(b+'T00:00'))/864e5),
+E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+P=s=>String(s||'').replace(/\D/g,'').slice(-10),
+due=c=>D(c.cycleStart||T(),set.interval),
+fail=e=>alert('Something went wrong: '+(e.code||e.message)),
+log=a=>addDoc(collection(db,'gas_log'),{a,by:me.name,ts:Date.now()}).catch(()=>{}),
+M=h=>{$('#m>div').innerHTML=h;$('#m').style.display='flex'},C=()=>{$('#m').style.display='none'},
+byName=(a,b)=>a.name.localeCompare(b.name),
+shrink=f=>new Promise(r=>{const i=new Image;i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.6))};i.src=URL.createObjectURL(f)}),
+upd=(id,d,l)=>updateDoc(doc(db,'gas_customers',id),d).then(()=>log(l)).catch(fail),
+sk=(d,l,x)=>{const b=writeBatch(db);b.set(doc(db,'gas_stock','main'),{full:increment(d.full||0),empty:increment(d.empty||0)},{merge:true});x&&x(b);return b.commit().then(()=>{log(l);C()}).catch(fail)},
+ask=(label,def,cb)=>{M(`<h3>${label}</h3><input type="date" id="dv" value="${def}"><div class="row"><button class="s" data-a="close">Cancel</button><button id="ok">OK</button></div>`);$('#ok').onclick=()=>{const v=$('#dv').value;if(v){C();cb(v)}}};
+const ct=c=>{const m=encodeURIComponent((set.msg||'').replace('{name}',c.name)),l=[c.phone,c.phone2].filter(Boolean).map(P);
+return l.map((p,i)=>`<a class="b" href="tel:${p}">Call${i?' 2':''}</a>`).join('')+`<a class="b w" href="https://wa.me/91${l[0]}?text=${m}">WhatsApp</a><a class="b s" href="sms:${l[0]}?body=${m}">SMS</a>`};
+const ob=id=>[['booked','Booked','w'],['else','Bought elsewhere','s'],['no','No answer','s'],['later','Call later','s'],['x','Not needed','d']].map(o=>`<button class="${o[2]}" data-a="o" data-o="${o[0]}" data-id="${id}">${o[1]}</button>`).join('');
+const clist=()=>{const s=q.toLowerCase(),L=cust.filter(c=>(showIn?c.status=='inactive':c.status!='inactive')&&(!s||(c.name+c.phone+(c.phone2||'')).toLowerCase().includes(s))).sort(byName);
+return L.map(c=>`<div class="c" data-a="edit" data-id="${c.id}"><b>${E(c.name)}</b>${c.booked?' <span class="tag">Booked</span>':''}${c.emptyAtShop?' <span class="tag">Empty at shop</span>':''}<br><small>${E(c.phone)} · next call ${due(c)}${c.elsewhere?' · bought elsewhere ×'+c.elsewhere:''}</small>${showIn?`<button data-a="rest" data-id="${c.id}" style="float:right">Restore</button>`:''}</div>`).join('')||'<div class="c">No customers found.</div>'};
+const V={
+home(){const t=T(),L=cust.filter(c=>c.status!='inactive'&&!c.booked&&due(c)<=t&&(!c.snooze||c.snooze<=t)).sort((a,b)=>due(a)<due(b)?-1:1);
+return `<h3>Calls to make (${L.length})</h3>`+(L.length?L.map(c=>{const n=G(t,due(c));return `<div class="c"><b>${E(c.name)}</b> <span class="tag ${n>0?'late':''}">${n>0?'Late '+n+' days':'Due today'}</span>${c.emptyAtShop?' <span class="tag">Empty at shop</span>':''}<br><small>${E(c.phone)}${c.phone2?' / '+E(c.phone2):''}</small><div class="row" style="margin:10px 0">${ct(c)}</div><div class="row">${ob(c.id)}</div></div>`}).join(''):'<div class="c">No calls due today.</div>')},
+del(){const t=T(),w=D(t,-6),mo=t.slice(0,7),n=f=>dels.filter(f).length,P2=cust.filter(c=>c.booked).sort(byName);
+return `<div class="row"><div class="c"><small>Today</small><h2>${n(d=>d.date==t)}</h2></div><div class="c"><small>Last 7 days</small><h2>${n(d=>d.date>=w)}</h2></div><div class="c"><small>This month</small><h2>${n(d=>d.date.startsWith(mo))}</h2></div></div><h3>Booked, waiting for delivery (${P2.length})</h3>`+(P2.map(c=>`<div class="c"><b>${E(c.name)}</b><br><small>${E(c.phone)} ${E(c.address||'')}</small><div class="row" style="margin-top:10px"><a class="b s" href="tel:${P(c.phone)}">Call</a><button class="o" data-a="dlv" data-id="${c.id}">Delivered</button></div></div>`).join('')||'<div class="c">Nothing waiting.</div>')+`<h3>Recent deliveries</h3>`+dels.slice(0,15).map(d=>`<div class="c"><b>${E(d.custName)}</b><br><small>${d.date} · ${E(d.by)}</small></div>`).join('')},
+stock(){const h=cust.filter(c=>c.emptyAtShop);
+return `<div class="row"><div class="c"><small>Full cylinders</small><h2>${st.full||0}</h2></div><div class="c"><small>Empty cylinders</small><h2>${st.empty||0}</h2></div></div><small>Empties belonging to customers (${h.length}): ${h.map(c=>E(c.name)).join(', ')||'none'}</small><div class="c" style="margin-top:12px"><button data-a="load" style="width:100%;margin-bottom:8px">Load arrived</button><button class="s" data-a="emp" style="width:100%;margin-bottom:8px">Empty received from customer</button><button class="s" data-a="corr" style="width:100%">Correct stock count</button></div>`},
+cust(){return `<input id="q" placeholder="Search name or number" value="${E(q)}"><button data-a="new" style="width:100%;margin-bottom:12px">Add customer</button>${me.role=='admin'?`<label><input type="checkbox" id="ina" ${showIn?'checked':''}>Show removed customers</label>`:''}<div id="list" style="margin-top:10px">${clist()}</div>`},
+more(){const a=me.role=='admin';
+return `<h3>Settings</h3><div class="c"><label>Rebooking interval (days)</label><input id="si" type="number" min="1" value="${set.interval}"><label>Reminder message (use {name})</label><textarea id="sm" rows="3">${E(set.msg)}</textarea>${a?`<label>Shop name</label><input id="ss" value="${E(set.shop)}">`:''}<button data-a="saveset" style="width:100%">Save settings</button></div>`+(a?`<h3>Staff</h3>${users.map(u=>`<div class="c"><b>${E(u.name)}</b> <small>${E(u.phone)} · ${u.role}${u.active?'':' · no access'}</small>${u.id!=me.uid?`<button class="${u.active?'d':'s'}" data-a="tg" data-id="${u.id}" style="float:right;padding:8px 12px">${u.active?'Remove access':'Restore'}</button>`:''}</div>`).join('')}<div class="c"><b>Add staff</b><input id="sn" placeholder="Name"><input id="sp" type="tel" placeholder="Mobile number"><input id="sw" placeholder="Password (6 or more characters)"><button data-a="addstaff" style="width:100%">Add staff</button></div><button class="s" data-a="csv" style="width:100%;margin-bottom:8px">Export customers (CSV)</button><button class="s" data-a="logs" style="width:100%;margin-bottom:12px">Activity log</button>`:'')+`<button class="d" data-a="bye" style="width:100%">Log out</button>`}};
+const render=()=>{if(!me)return;const y=scrollY,tabs=[['home','Calls'],['del','Delivery'],['stock','Stock'],['cust','Customers'],['more','More']];
+$('#app').innerHTML=`<header><span>${E(set.shop)}</span><small>${E(me.name)}</small></header><main>${V[tab]()}</main><nav>${tabs.map(t=>`<a href="#" data-a="tab" data-id="${t[0]}" class="${tab==t[0]?'on':''}">${t[1]}</a>`).join('')}</nav>`;scrollTo(0,y)};
+const refresh=()=>{if(!me)return;const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA/.test(ae.tagName)&&$('#app').contains(ae)){if(ae.id=='q')$('#list').innerHTML=clist();return}render()};
+const login=msg=>{$('#app').innerHTML=`<main style="padding-top:12vh"><h2 style="text-align:center;color:var(--n)">Karunya Enterprises</h2><div class="c"><label>Mobile number</label><input id="lp" type="tel" inputmode="numeric" autocomplete="username"><label>Password</label><input id="lw" type="password" autocomplete="current-password"><p id="le" style="color:var(--r);margin:0 0 10px">${E(msg||'')}</p><button id="lg" style="width:100%">Log in</button></div></main>`;
+$('#lg').onclick=()=>signInWithEmailAndPassword(auth,P($('#lp').value)+'@karunya.app',$('#lw').value).catch(()=>$('#le').textContent='Wrong mobile number or password.')};
+const form=c=>{M(`<h3>${c?'Edit':'Add'} customer</h3><label>Name</label><input id="fn" value="${E(c?.name)}"><label>Mobile number</label><input id="fp" type="tel" value="${E(c?.phone)}"><label>Second number (optional)</label><input id="f2" type="tel" value="${E(c?.phone2)}"><label>Address</label><input id="fa" value="${E(c?.address)}"><label>Consumer number</label><input id="fc" value="${E(c?.consumerNo)}"><label>Last booking date</label><input id="fd" type="date" value="${c?.cycleStart||T()}"><label>Notes</label><input id="fo" value="${E(c?.notes)}"><label>Gas book first page photo</label><div id="pv"></div><input id="pf" type="file" accept="image/*"><div class="row"><button class="s" data-a="close">Cancel</button><button id="sv">Save</button></div>${c&&me.role=='admin'?'<button class="d" id="dl" style="width:100%;margin-top:12px">Delete customer</button>':''}`);
+if(c?.hasPhoto)getDoc(doc(db,'gas_photos',c.id)).then(s=>{if(s.exists())$('#pv').innerHTML=`<img class="ph" src="${s.data().data}">`});
+$('#sv').onclick=async()=>{const d={name:$('#fn').value.trim(),phone:P($('#fp').value),phone2:P($('#f2').value),address:$('#fa').value.trim(),consumerNo:$('#fc').value.trim(),notes:$('#fo').value.trim(),cycleStart:$('#fd').value||T()};
+if(!d.name||d.phone.length!=10)return alert('Enter a name and a 10 digit mobile number.');
+if(cust.some(x=>x.id!=c?.id&&P(x.phone)==d.phone)&&!confirm('Another customer has this number. Save anyway?'))return;
+try{const f=$('#pf').files[0],ph=f&&await shrink(f);let id=c?.id;
+if(c)await updateDoc(doc(db,'gas_customers',id),{...d,...(ph?{hasPhoto:true}:{})});
+else id=(await addDoc(collection(db,'gas_customers'),{...d,status:'active',booked:false,hasPhoto:!!ph,createdBy:me.name,ts:Date.now()})).id;
+if(ph)await setDoc(doc(db,'gas_photos',id),{data:ph});log((c?'Edited ':'Added ')+d.name);C()}catch(e){fail(e)}};
+if(c&&me.role=='admin')$('#dl').onclick=async()=>{if(confirm('Delete '+c.name+' permanently?')){await deleteDoc(doc(db,'gas_customers',c.id)).catch(fail);await deleteDoc(doc(db,'gas_photos',c.id)).catch(()=>{});log('Deleted '+c.name);C()}}};
+const A={close:C,tab:id=>{tab=id;render();scrollTo(0,0)},new:()=>form(),edit:id=>form(cust.find(x=>x.id==id)),rest:id=>upd(id,{status:'active'},'Restored customer'),
+bye:()=>signOut(auth),
+o(id,t){const o=t.dataset.o,c=cust.find(x=>x.id==id);
+if(o=='booked')upd(id,{cycleStart:T(),booked:true,snooze:''},'Booked '+c.name);
+else if(o=='no')upd(id,{snooze:D(T(),1)},'No answer '+c.name);
+else if(o=='x'){if(confirm('Remove '+c.name+' from reminders?'))upd(id,{status:'inactive'},'Not needed '+c.name)}
+else if(o=='else')ask('Date they got the cylinder',T(),d=>upd(id,{cycleStart:d,booked:false,snooze:'',elsewhere:(c.elsewhere||0)+1},'Bought elsewhere '+c.name));
+else ask('Call again on',D(T(),2),d=>upd(id,{snooze:d},'Call later '+c.name))},
+dlv(id){const c=cust.find(x=>x.id==id);
+M(`<h3>Deliver to ${E(c.name)}</h3>${c.emptyAtShop?'<p>Their empty cylinder is already at the shop.</p>':'<label><input type="checkbox" id="er" checked>Empty cylinder returned now</label>'}<div class="row" style="margin-top:14px"><button class="s" data-a="close">Cancel</button><button id="ok">Confirm delivery</button></div>`);
+$('#ok').onclick=()=>{if(!(st.full>0)&&!confirm('Stock shows no full cylinders. Continue?'))return;const r=!c.emptyAtShop&&$('#er').checked;
+sk({full:-1,empty:r?1:0},'Delivered '+c.name,b=>{b.set(doc(collection(db,'gas_deliveries')),{custId:id,custName:c.name,date:T(),ts:Date.now(),by:me.name,emptyReturned:r});b.update(doc(db,'gas_customers',id),{booked:false,emptyAtShop:false})})}},
+load(){M('<h3>Load arrived</h3><small>Full cylinders received. The same number of empties go back.</small><input id="n" type="number" value="6" min="1"><div class="row"><button class="s" data-a="close">Cancel</button><button id="ok">Confirm</button></div>');
+$('#ok').onclick=()=>{const n=+$('#n').value;if(n>0)sk({full:n,empty:-n},`Load: +${n} full, -${n} empty`)}},
+emp(){M(`<h3>Empty received</h3><select id="ec"><option value="">Not a regular customer</option>${cust.filter(c=>c.status!='inactive').sort(byName).map(c=>`<option value="${c.id}">${E(c.name)} ${E(c.phone)}</option>`).join('')}</select><div class="row"><button class="s" data-a="close">Cancel</button><button id="ok">Confirm</button></div>`);
+$('#ok').onclick=()=>{const id=$('#ec').value;sk({empty:1},'Empty received'+(id?' from '+cust.find(c=>c.id==id).name:''),id&&(b=>b.update(doc(db,'gas_customers',id),{emptyAtShop:true})))}},
+corr(){M(`<h3>Correct stock count</h3><label>Full</label><input id="cf" type="number" value="${st.full||0}"><label>Empty</label><input id="ce" type="number" value="${st.empty||0}"><label>Reason (required)</label><input id="cr"><div class="row"><button class="s" data-a="close">Cancel</button><button id="ok">Save</button></div>`);
+$('#ok').onclick=()=>{const r=$('#cr').value.trim();if(!r)return alert('Please write a reason.');const f=+$('#cf').value,e=+$('#ce').value;sk({full:f-(st.full||0),empty:e-(st.empty||0)},`Stock corrected: full ${st.full||0} to ${f}, empty ${st.empty||0} to ${e}. ${r}`)}},
+async saveset(){const i=+$('#si').value,d={interval:i,msg:$('#sm').value};if(!(i>0))return alert('Enter the number of days.');if(me.role=='admin')d.shop=$('#ss').value||set.shop;
+if(i!=set.interval&&!confirm('This changes the call date of ALL customers. Continue?'))return;
+await setDoc(doc(db,'gas_settings','main'),d,{merge:true}).then(()=>{log('Settings saved, interval '+i);alert('Saved')}).catch(fail)},
+tg(id){const u=users.find(x=>x.id==id);updateDoc(doc(db,'users',id),{active:!u.active}).then(()=>log((u.active?'Removed access: ':'Restored access: ')+u.name)).catch(fail)},
+async addstaff(){const n=$('#sn').value.trim(),p=P($('#sp').value),w=$('#sw').value;if(!n||p.length!=10||w.length<6)return alert('Enter a name, a 10 digit number and a password of 6 or more characters.');
+try{const sa=getAuth(initializeApp(cfg,'s'+Date.now())),r=await createUserWithEmailAndPassword(sa,p+'@karunya.app',w);await setDoc(doc(db,'users',r.user.uid),{name:n,phone:p,role:'staff',active:true});await signOut(sa);log('Added staff '+n);['sn','sp','sw'].forEach(i=>$('#'+i).value='')}catch(e){fail(e)}},
+csv(){const r=[['Name','Phone','Phone2','Address','Consumer No','Last booking','Status']].concat(cust.map(c=>[c.name,c.phone,c.phone2,c.address,c.consumerNo,c.cycleStart,c.status])),s=r.map(x=>x.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download='customers.csv';a.click()},
+logs(){getDocs(query(collection(db,'gas_log'),orderBy('ts','desc'),limit(50))).then(s=>M('<h3>Activity log</h3>'+s.docs.map(d=>{const x=d.data();return `<p><small>${new Date(x.ts).toLocaleString()} · ${E(x.by)}</small><br>${E(x.a)}</p>`}).join('')+'<button data-a="close" style="width:100%">Close</button>')).catch(fail)}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.tagName=='A')e.preventDefault();if(A[t.dataset.a])A[t.dataset.a](t.dataset.id,t)});
+document.addEventListener('input',e=>{if(e.target.id=='q'){q=e.target.value;$('#list').innerHTML=clist()}});
+document.addEventListener('change',e=>{if(e.target.id=='ina'){showIn=e.target.checked;$('#list').innerHTML=clist()}});
+onAuthStateChanged(auth,async u=>{unsub.forEach(f=>f());unsub=[];me=null;if(!u)return login();
+const s=await getDoc(doc(db,'users',u.uid)).catch(()=>null);
+if(!s||!s.exists()||!s.data().active){await signOut(auth);return login('No access. Ask the admin to add your number.')}
+me={uid:u.uid,...s.data()};const L=(r,f)=>unsub.push(onSnapshot(r,f,fail));
+L(collection(db,'gas_customers'),s=>{cust=s.docs.map(d=>({id:d.id,...d.data()}));refresh()});
+L(query(collection(db,'gas_deliveries'),orderBy('ts','desc'),limit(300)),s=>{dels=s.docs.map(d=>({id:d.id,...d.data()}));refresh()});
+L(doc(db,'gas_stock','main'),s=>{st=s.data()||{full:0,empty:0};refresh()});
+L(doc(db,'gas_settings','main'),s=>{set={...set,...s.data()};refresh()});
+if(me.role=='admin')L(collection(db,'users'),s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));refresh()});
+render()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
