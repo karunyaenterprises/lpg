@@ -100,7 +100,10 @@ bye:()=>signOut(auth),
 deld:id=>{if(confirm('Delete this delivery record? Stock is not changed. Use Correct stock count if needed.'))deleteDoc(doc(db,'gas_deliveries',id)).then(()=>log('Deleted a delivery record')).catch(fail)},
 o(id,t){const o=t.dataset.o,c=cust.find(x=>x.id==id);
 if(o=='booked')A.dlv(id);
-else if(confirm('വേറെ ഏജൻസിയിൽ നിന്നും വാങ്ങി എന്ന് രേഖപ്പെടുത്തണോ? അടുത്ത വിളി '+set.interval+' ദിവസം കഴിഞ്ഞ്.'))upd(id,{cycleStart:T(),booked:false,snooze:'',elsewhere:(c.elsewhere||0)+1},'Bought elsewhere '+c.name)},
+else{const go=d=>{if(new Date(d+'T00:00').toLocaleDateString('en-CA')!=d)return alert('Please choose a valid date.');if(d>T())return alert('That date is in the future.');C();upd(id,{cycleStart:d,booked:false,snooze:'',elsewhere:(c.elsewhere||0)+1},'Bought elsewhere '+c.name+' on '+F(d))};
+M(`<h3>${E(c.name)}: വേറെ ഏജൻസിയിൽ നിന്നും വാങ്ങിയത് എപ്പോൾ?</h3><div class="row">${[0,1,2,3,4,5].map(n=>`<button class="s" data-d="${n}">${n?n+' ദിവസം മുമ്പ്':'ഇന്ന്'}</button>`).join('')}</div><p><small>മറ്റൊരു തീയതി (ദിവസം, മാസം, വർഷം):</small></p>${DF('ed',T())}<div class="row"><button class="s" data-a="close">Cancel</button><button id="ok">OK</button></div>`);
+document.querySelectorAll('#m [data-d]').forEach(b=>b.onclick=()=>go(D(T(),-(+b.dataset.d))));
+$('#ok').onclick=()=>go(DV('ed'))}},
 dlv(id){const c=cust.find(x=>x.id==id);
 M(`<h3>Booked and delivered: ${E(c.name)}</h3>${c.cycleStart&&G(T(),c.cycleStart)<set.interval?`<p><small>Last booking was ${G(T(),c.cycleStart)} days ago (${FW(c.cycleStart)}).</small></p>`:''}${c.emptyAtShop?'<p>Their empty cylinder is already at the shop.</p>':'<label><input type="checkbox" id="er" checked>Empty cylinder returned now</label>'}<p><small>Stock will reduce by one full cylinder.</small></p><div class="row" style="margin-top:14px"><button class="s" data-a="close">Cancel</button><button id="ok">Confirm</button></div>`);
 $('#ok').onclick=()=>{if(!(st.full>0))return alert('No full cylinders in stock. Add the load or correct the stock count first.');const r=!c.emptyAtShop&&$('#er').checked;
